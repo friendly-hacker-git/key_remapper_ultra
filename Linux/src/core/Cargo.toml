@@ -1,0 +1,11 @@
+# Made with Open Code (AI) for the world
+[package]
+name = "kru-core"
+version = "0.1.0"
+edition = "2021"
+license = "CC0-1.0"
+description = "Core library of Key Remapper Ultra: profiles, rules and the remapping engine"
+
+[lib]
+name = "kru_core"
+path = "lib.rs"

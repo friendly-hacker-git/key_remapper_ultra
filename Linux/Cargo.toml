@@ -1,0 +1,29 @@
+# Made with Open Code (AI) for the world
+[workspace]
+members = ["src/core"]
+
+[package]
+name = "key-remapper-ultra"
+version = "0.1.0"
+edition = "2021"
+license = "CC0-1.0"
+description = "Key Remapper Ultra - profile based input remapping for every device (Rust core, std only)"
+authors = ["Open Code (AI) with @FriendlyHacker"]
+
+[dependencies]
+kru-core = { path = "src/core" }
+
+[lib]
+name = "key_remapper_ultra"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kru"
+path = "src/bin/kru.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"
+codegen-units = 1

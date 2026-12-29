@@ -1,0 +1,17 @@
+# Made with Open Code (AI) for the world
+# User unit: starts as early as possible after LOGIN (default.target).
+[Unit]
+Description=Key Remapper Ultra daemon (user)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/kru run
+Restart=on-failure
+RestartSec=2
+# As snappy as a user service may be (see the system unit for more).
+Nice=-5
+
+[Install]
+WantedBy=default.target

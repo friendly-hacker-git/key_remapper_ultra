@@ -1,0 +1,45 @@
+{
+  "id": "com.opencode.KeyRemapperUltra",
+  "branch": "stable",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "kru-gui",
+  "finish-args": [
+    "--device=all",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--talk-name=org.freedesktop.Notifications",
+    "--talk-name=org.kde.StatusNotifierWatcher",
+    "--talk-name=org.ayatana.indicator.application",
+    "--filesystem=xdg-config/key-remapper-ultra:create",
+    "--filesystem=home:ro"
+  ],
+  "build-options": {
+    "build-args": ["--share=network"]
+  },
+  "modules": [
+    {
+      "name": "key-remapper-ultra",
+      "buildsystem": "simple",
+      "build-commands": [
+        "if [ ! -x target/release/kru ]; then cargo build --release --offline; fi",
+        "install -Dm755 target/release/kru /app/bin/kru",
+        "install -Dm755 gui/kru-gui /app/bin/kru-gui",
+        "install -Dm755 gui/kru_profile.py /app/bin/kru_profile.py",
+        "install -Dm755 gui/sni_tray.py /app/bin/sni_tray.py",
+        "install -Dm644 gui/kru-icon.svg /app/bin/kru-icon.svg",
+        "install -Dm644 gui/kru-icon.svg /app/share/icons/hicolor/scalable/apps/com.opencode.KeyRemapperUltra.svg",
+        "install -Dm644 packaging/key-remapper-ultra.desktop /app/share/applications/com.opencode.KeyRemapperUltra.desktop",
+        "sed -i 's|/usr/bin/kru-gui|kru-gui|; s|Icon=kru-icon|Icon=com.opencode.KeyRemapperUltra|' /app/share/applications/com.opencode.KeyRemapperUltra.desktop"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": ".."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# Made with Open Code (AI) for the world
+[workspace]
+members = ["src/core"]
+
+[package]
+name = "key-remapper-ultra-macos"
+version = "0.1.0"
+edition = "2021"
+license = "CC0-1.0"
+description = "Key Remapper Ultra for macOS - profile based input remapping (Rust, std only, CGEventTap)"
+authors = ["Open Code (AI) with @FriendlyHacker"]
+default-run = "kru"
+
+[dependencies]
+kru-core = { path = "src/core" }
+
+[lib]
+name = "kru_macos"
+path = "src/lib.rs"
+
+[[bin]]
+name = "kru"
+path = "src/bin/kru.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1

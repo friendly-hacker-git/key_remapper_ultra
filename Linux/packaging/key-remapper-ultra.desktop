@@ -1,0 +1,13 @@
+# Made with Open Code (AI) for the world
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Key Remapper Ultra
+Comment=Remap keys of every input device with profiles
+Comment[de]=Tasten aller Eingabegeräte mit Profilen neu belegen
+Exec=/usr/bin/kru-gui
+Terminal=false
+Categories=Utility;Settings;Game;
+Keywords=remap;keyboard;mouse;gamepad;input;key;macro;gaming;
+Icon=kru-icon
+StartupNotify=false

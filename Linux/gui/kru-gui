@@ -1,0 +1,1079 @@
+#!/usr/bin/env python3
+# Made with Open Code (AI) for the world
+"""Key Remapper Ultra - GTK desktop interface and system tray.
+
+The whole remapping work happens inside the Rust daemon (`kru`); this
+window only talks to its control socket. Closing the window does NOT
+stop anything - the program is controlled from the tray icon
+(right click: "Open remapper", one profile menu per device, "Quit").
+
+Requirements: python3-gi, gir1.2-gtk-3.0 and for the tray
+gir1.2-ayatanaappindicator3-0.1 (or gir1.2-appindicator3-0.1). Without
+a tray library the window still works (the tray menu is simply not
+available; quitting then happens via the window's close button while
+the daemon keeps running as a user service).
+"""
+
+import os
+import pwd
+import socket
+import subprocess
+import sys
+
+APP = "Key Remapper Ultra"
+BRANDING = "Made with Open Code (AI) for the world"
+
+# The profile editor module (kru_profile.py) lives next to this script
+# (source tree and /usr/lib/key-remapper-ultra) - make it importable.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+for _path in (_HERE, "/usr/lib/key-remapper-ultra"):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk  # noqa: E402
+
+try:  # the tray, best effort
+    try:
+        gi.require_version("AyatanaAppIndicator3", "0.1")
+        from gi.repository import AyatanaAppIndicator3 as AppIndicator  # noqa: E402
+        TRAY = True
+    except (ValueError, ImportError):
+        gi.require_version("AppIndicator3", "0.1")
+        from gi.repository import AppIndicator  # noqa: E402
+        TRAY = True
+except (ValueError, ImportError):
+    AppIndicator = None
+    TRAY = False
+
+# Without the AppIndicator library the tray falls back to a pure DBus
+# StatusNotifierItem implementation (works on every desktop with a
+# StatusNotifierWatcher, e.g. KDE Plasma - and inside the Flatpak).
+try:
+    import sni_tray
+except ImportError:
+    sni_tray = None
+
+def _resolve_icon():
+    """Find the tray icon: next to the script (source/AppImage/Flatpak),
+    in the system icon dir (deb/rpm/arch install) - else a theme icon."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for candidate in (
+        os.path.join(here, "kru-icon.svg"),
+        "/usr/share/icons/hicolor/scalable/apps/kru-icon.svg",
+        "/app/share/icons/hicolor/scalable/apps/kru-icon.svg",
+    ):
+        if os.path.isfile(candidate):
+            return candidate
+    return "input-keyboard"  # standard theme icon as the fallback
+
+
+ICON_PATH = _resolve_icon()
+SOCKET_PATH = os.path.join(
+    os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
+    "key-remapper-ultra.sock",
+)
+
+
+def ask_daemon(request):
+    """One line request -> answer lines from the daemon socket."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as stream:
+            stream.settimeout(3)
+            stream.connect(SOCKET_PATH)
+            stream.sendall((request + "\n").encode("utf-8"))
+            stream.shutdown(socket.SHUT_WR)
+            data = b""
+            while True:
+                chunk = stream.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        return [line for line in data.decode("utf-8", "replace").splitlines() if line]
+    except OSError:
+        return None
+
+
+def daemon_running():
+    return ask_daemon("STATUS") is not None
+
+
+def shutil_which(program):
+    for folder in os.environ.get("PATH", "").split(":"):
+        candidate = os.path.join(folder, program)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def start_daemon():
+    """Starts the Rust daemon detached (user service first, then direct)."""
+    try:
+        subprocess.run(
+            ["systemctl", "--user", "start", "key-remapper-ultra.service"],
+            timeout=10, capture_output=True,
+        )
+        if daemon_running():
+            return True
+    except OSError:
+        pass
+    binary = shutil_which("kru")
+    if binary is None:
+        return False
+    subprocess.Popen(
+        [binary, "run"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    for _ in range(20):
+        if daemon_running():
+            return True
+        GLib.usleep(200_000)
+    return False
+
+
+class DeviceRow(Gtk.Box):
+    """One managed device: name, profile dropdown, anti-lock toggle."""
+
+    def __init__(self, window, status):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.window = window
+        self.identity = status["identity"]
+        self.name = status["name"]
+        self.profile = status["profile"]
+
+        label = Gtk.Label(xalign=0)
+        label.set_markup("<b>%s</b>\n<small>%s</small>" % (
+            GLib.markup_escape_text(self.name), self.identity))
+        label.set_hexpand(True)
+        self.pack_start(label, True, True, 0)
+
+        self.combo = Gtk.ComboBoxText()
+        self.combo.set_tooltip_text("Quick profile switch - applies immediately.")
+        self.combo.connect("changed", self.on_switch)
+        self.pack_start(self.combo, False, False, 0)
+
+        self.antilock = Gtk.ToggleButton(label="Anti-lock")
+        self.antilock.set_active(status["anti_lock"])
+        self.antilock.set_tooltip_text(
+            "Prevent mutual key lock: when two keys drive the same axis,\n"
+            "the newest input wins instead of cancelling out (per device).")
+        self.antilock.connect("toggled", self.on_antilock)
+        self.pack_start(self.antilock, False, False, 0)
+
+        self.step_label = Gtk.Label(label="%d dpi" % status["pointer_step"])
+        self.pack_start(self.step_label, False, False, 0)
+
+        edit_button = Gtk.Button(label="Edit profile")
+        edit_button.set_tooltip_text("Visual editor for every key of this profile.")
+        edit_button.connect("clicked", self.on_edit)
+        self.pack_start(edit_button, False, False, 0)
+
+    def refresh(self, status):
+        self.profile = status["profile"]
+        self.fill_profiles(status)
+        self.antilock.handler_block_by_func(self.on_antilock)
+        self.antilock.set_active(status["anti_lock"])
+        self.antilock.handler_unblock_by_func(self.on_antilock)
+        self.step_label.set_text("%d dpi" % status["pointer_step"])
+
+    def fill_profiles(self, status):
+        """Fills the dropdown without triggering on_switch."""
+        self.combo.handler_block_by_func(self.on_switch)
+        self.combo.get_model().clear()
+        names = [
+            line for line in (ask_daemon("PROFILES %s" % self.identity) or [])
+            if line != "OK" and not line.startswith("ERR")
+        ]
+        active = status["profile"]
+        if active and active not in names:
+            names.append(active)
+        for name in names:
+            self.combo.append_text(name)
+        for index, name in enumerate(names):
+            if name == active:
+                self.combo.set_active(index)
+                break
+        self.combo.handler_unblock_by_func(self.on_switch)
+
+    def on_switch(self, combo):
+        name = combo.get_active_text()
+        if not name or name == self.profile:
+            return
+        answer = ask_daemon("SWITCH %s %s" % (self.identity, name))
+        if answer and any(line.startswith("ERR") for line in answer):
+            self.window.show_error("\n".join(answer))
+        else:
+            self.profile = name
+            self.window.set_status('Profile "%s" activated for %s.' % (name, self.name))
+
+    def on_edit(self, _button):
+        EditorWindow(self.window, self.identity, self.profile)
+
+    def on_antilock(self, button):
+        ask_daemon("ANTIBLOCK %s toggle" % self.identity)
+        self.window.set_status(
+            "Prevent mutual key lock %s for %s." %
+            ("enabled" if button.get_active() else "disabled", self.name))
+
+
+def _apply_system_theme():
+    """Adapts the window colours to the system colour scheme.
+
+    GTK alone does not follow the desktop's dark mode on every
+    distribution (e.g. KDE without a configured GTK style shows a
+    light window even in a dark session). The preference is therefore
+    read explicitly:
+
+      1. an already dark GTK theme name wins (nothing to do),
+      2. the freedesktop portal colour scheme (KDE, GNOME, ...),
+      3. KDE's kdeglobals colour scheme as a fallback,
+      4. no information at all -> dark (the project's fallback design).
+
+    An explicit GTK_THEME environment variable is always respected.
+    """
+    if os.environ.get("GTK_THEME"):
+        return
+    settings = Gtk.Settings.get_default()
+    theme = (settings.get_property("gtk-theme-name") or "").lower()
+    if "dark" in theme or "black" in theme:
+        return
+    dark = None  # None = unknown, True/False = clear answer
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync(
+            "org.freedesktop.portal.Desktop",
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Settings",
+            "Read",
+            GLib.Variant("(ss)", ("org.freedesktop.appearance", "color-scheme")),
+            GLib.VariantType("(v)"),
+            Gio.DBusCallFlags.NONE,
+            2000,
+            None,
+        )
+        value = reply.unpack()[0].unpack()
+        if value == 1:
+            dark = True
+        elif value == 2:
+            dark = False
+    except Exception:  # noqa: BLE001 - detection is best effort
+        dark = None
+    if dark is None:
+        # KDE fallback: the colour scheme name in the invoking user's
+        # kdeglobals (the GUI often runs as root via pkexec).
+        try:
+            uid = int(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or os.getuid())
+            home = pwd.getpwuid(uid).pw_dir
+        except (KeyError, ValueError):
+            home = os.path.expanduser("~")
+        try:
+            with open(os.path.join(home, ".config", "kdeglobals"), "r", encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError:
+            text = ""
+        scheme = ""
+        in_general = False
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("[") and stripped.endswith("]"):
+                in_general = stripped == "[General]"
+                continue
+            if in_general and stripped.lower().startswith("colorscheme="):
+                scheme = stripped.split("=", 1)[1].strip().lower()
+                break
+        if scheme:
+            dark = "dark" in scheme or "black" in scheme
+    if dark is None or dark:
+        settings.set_property("gtk-application-prefer-dark-theme", True)
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title=APP)
+        self.set_default_size(760, 460)
+        self.connect("delete-event", self.on_close)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        outer.set_border_width(12)
+        self.add(outer)
+
+        header = Gtk.Label(xalign=0)
+        header.set_markup(
+            "<span size='x-large' weight='bold'>%s</span>\n"
+            "<small>Profile based key remapping - the daemon does the work, "
+            "this window steers it.</small>" % APP)
+        outer.pack_start(header, False, False, 0)
+
+        self.device_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        outer.pack_start(self.device_box, False, False, 4)
+
+        self.no_daemon = Gtk.Label(xalign=0)
+        self.no_daemon.set_markup(
+            "<b>The daemon is not running.</b> Without it nothing is remapped.\n"
+            "Start it with the button below (or: systemctl --user start "
+            "key-remapper-ultra).")
+        outer.pack_start(self.no_daemon, False, False, 4)
+
+        start_button = Gtk.Button(label="Start the remapper")
+        start_button.connect("clicked", self.on_start_daemon)
+        outer.pack_start(start_button, False, False, 2)
+
+        tools = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        for label, callback in (
+            ("New profile from device", self.on_template),
+            ("Export profiles...", self.on_export),
+            ("Import profiles...", self.on_import),
+            ("Stop the remapper", self.on_stop),
+        ):
+            button = Gtk.Button(label=label)
+            button.connect("clicked", callback)
+            tools.pack_start(button, False, False, 0)
+        outer.pack_start(tools, False, False, 6)
+
+        settings_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        settings_row.pack_start(Gtk.Label(label="On exit:"), False, False, 0)
+        self.exit_restore = Gtk.RadioButton.new_with_label(None, "restore all standard functions")
+        self.exit_keep = Gtk.RadioButton.new_with_label_from_widget(
+            self.exit_restore, "keep the current mapping")
+        self.exit_restore.connect("toggled", self.on_exit_setting)
+        settings_row.pack_start(self.exit_restore, False, False, 0)
+        settings_row.pack_start(self.exit_keep, False, False, 0)
+        outer.pack_start(settings_row, False, False, 2)
+
+        self.status_label = Gtk.Label(xalign=0)
+        outer.pack_start(self.status_label, False, False, 4)
+
+        footer = Gtk.Label(xalign=0.5, label=BRANDING)
+        outer.pack_start(footer, False, False, 0)
+
+        self.devices = []
+        self.rows = {}
+
+        self.tray_menu = Gtk.Menu()
+        self.build_tray_menu()
+        if TRAY:
+            self.indicator = AppIndicator.Indicator.new(
+                "key-remapper-ultra", ICON_PATH,
+                AppIndicator.IndicatorCategory.HARDWARE)
+            self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+            self.indicator.set_menu(self.tray_menu)
+        elif sni_tray is not None:
+            # No AppIndicator library: register our own StatusNotifierItem
+            # over DBus (identical menu, rendered by the host desktop).
+            self.sni = sni_tray.SniTray(
+                tree_provider=lambda: self.tray_tree(),
+                title=APP,
+                icon_paths=self.icon_candidates(),
+                on_activate=lambda: self.present())
+
+        self.refresh()
+        GLib.timeout_add_seconds(2, self.refresh_tick)
+        self.show_all()
+
+    # ------------------------------------------------------------- refresh
+    @staticmethod
+    def parse_status():
+        answer = ask_daemon("STATUS")
+        if answer is None:
+            return None
+        statuses = []
+        for line in answer:
+            parts = line.split("|")
+            if len(parts) == 7:
+                statuses.append({
+                    "path": parts[0], "name": parts[1], "identity": parts[2],
+                    "profile": parts[3], "profile_count": int(parts[4] or 0),
+                    "anti_lock": parts[5].lower() == "true",
+                    "pointer_step": int(parts[6] or 0),
+                })
+        return statuses
+
+    def refresh_tick(self):
+        self.refresh()
+        return True
+
+    def refresh(self):
+        statuses = self.parse_status()
+        self.no_daemon.set_visible(statuses is None)
+        self.devices = ask_daemon("DEVICES") or []
+        for child in self.device_box.get_children():
+            self.device_box.remove(child)
+        self.rows = {}
+        if statuses:
+            for status in statuses:
+                row = DeviceRow(self, status)
+                self.device_box.pack_start(row, False, False, 0)
+                row.refresh(status)
+                row.show_all()
+                self.rows[status["identity"]] = row
+            self.set_status(
+                "%d device(s) remapped - profiles switch per device, "
+                "closing this window changes nothing." % len(statuses))
+        self.build_tray_menu()
+
+    def set_status(self, text):
+        self.status_label.set_text(text)
+
+    def show_error(self, text):
+        dialog = Gtk.MessageDialog(
+            transient_for=self, flags=0, message_type=Gtk.MessageType.ERROR,
+            buttons=Gtk.ButtonsType.OK, text="Key Remapper Ultra")
+        dialog.format_secondary_text(text)
+        dialog.run()
+        dialog.destroy()
+
+    # ------------------------------------------------------------- actions
+    def on_start_daemon(self, _button):
+        if not start_daemon():
+            self.show_error(
+                "The daemon could not be started. Is `kru` installed and is\n"
+                "the input access set up (see the README, chapter Access)?")
+            return
+        self.refresh()
+
+    def on_template(self, _button):
+        if not self.devices:
+            self.show_error("No input devices found.")
+            return
+        dialog = Gtk.Dialog(title="New profile from device", transient_for=self, modal=True)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Create", Gtk.ResponseType.OK)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_border_width(12)
+        dialog.get_content_area().add(box)
+        combo = Gtk.ComboBoxText()
+        for line in self.devices:
+            parts = line.split("|")
+            if len(parts) >= 3:
+                combo.append(parts[2], "%s (%s)" % (parts[1], parts[2]))
+        if combo.get_model().iter_n_children(None):
+            combo.set_active(0)
+        box.pack_start(combo, False, False, 0)
+        name_entry = Gtk.Entry()
+        name_entry.set_placeholder_text("Profile name (empty = device name)")
+        box.pack_start(name_entry, False, False, 0)
+        hint = Gtk.Label(xalign=0)
+        hint.set_markup(
+            "<small>Every key of the device is read automatically and gets its\n"
+            "standard assignment - edit the .txt profile afterwards.</small>")
+        box.pack_start(hint, False, False, 0)
+        dialog.show_all()
+        if dialog.run() == Gtk.ResponseType.OK:
+            identity = combo.get_active_id()
+            name = name_entry.get_text().strip() or None
+            request = ("TEMPLATE %s %s" % (identity, name)) if name else ("TEMPLATE %s" % identity)
+            answer = ask_daemon(request) or []
+            if any(line.startswith("ERR") for line in answer):
+                self.show_error("\n".join(line for line in answer if line.startswith("ERR")))
+            else:
+                created = [line for line in answer if line and not line.startswith("ERR") and line != "OK"]
+                self.set_status("Template created: %s" % (created[0] if created else "ok"))
+                ask_daemon("RELOAD")
+        dialog.destroy()
+        self.refresh()
+
+    def on_export(self, _button):
+        dialog = Gtk.FileChooserDialog(
+            title="Export all profiles to a folder", transient_for=self,
+            action=Gtk.FileChooserAction.SELECT_FOLDER)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Export", Gtk.ResponseType.OK)
+        if dialog.run() == Gtk.ResponseType.OK:
+            folder = dialog.get_filename()
+            dialog.destroy()
+            binary = shutil_which("kru")
+            if binary:
+                result = subprocess.run(
+                    [binary, "export", folder], capture_output=True, text=True, timeout=30)
+                self.set_status(result.stdout.strip() or result.stderr.strip())
+        else:
+            dialog.destroy()
+
+    def on_import(self, _button):
+        dialog = Gtk.FileChooserDialog(
+            title="Import profiles from a folder", transient_for=self,
+            action=Gtk.FileChooserAction.SELECT_FOLDER)
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Import", Gtk.ResponseType.OK)
+        if dialog.run() == Gtk.ResponseType.OK:
+            folder = dialog.get_filename()
+            dialog.destroy()
+            binary = shutil_which("kru")
+            if binary:
+                result = subprocess.run(
+                    [binary, "import", folder], capture_output=True, text=True, timeout=30)
+                self.set_status(result.stdout.strip() or result.stderr.strip())
+                ask_daemon("RELOAD")
+        else:
+            dialog.destroy()
+
+    def on_stop(self, _button):
+        dialog = Gtk.MessageDialog(
+            transient_for=self, flags=0, message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.YES_NO, text="Stop the remapper daemon?")
+        dialog.format_secondary_text(
+            "Depending on the exit setting, every key gets its standard\n"
+            "function back - or the last mapping stays as it is.")
+        if dialog.run() == Gtk.ResponseType.YES:
+            ask_daemon("EXIT")
+        dialog.destroy()
+        self.refresh()
+
+    def on_exit_setting(self, _button):
+        if not self.exit_restore.get_active():
+            return
+        value = "restore" if self.exit_restore.get_active() else "keep"
+        config = os.path.join(
+            os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+            "key-remapper-ultra", "settings.txt")
+        os.makedirs(os.path.dirname(config), exist_ok=True)
+        with open(config, "w", encoding="utf-8") as handle:
+            handle.write(
+                "# Key Remapper Ultra settings v1\n"
+                "# exit: restore = every key gets its standard function back "
+                "when the program stops.\nexit = %s\n" % value)
+        self.set_status("Exit behaviour saved: %s." % value)
+
+    # --------------------------------------------------------------- tray
+    @staticmethod
+    def icon_candidates():
+        """Icon files for the tray (source tree, package and Flatpak paths)."""
+        here = os.path.dirname(os.path.abspath(__file__))
+        return [
+            os.path.join(here, "kru-icon.svg"),
+            "/app/share/icons/hicolor/scalable/apps/kru-icon.svg",
+            "/app/share/icons/hicolor/scalable/apps/"
+            "com.opencode.KeyRemapperUltra.svg",
+            "/usr/share/icons/hicolor/scalable/apps/kru-icon.svg",
+        ]
+
+    def tray_tree(self):
+        """The neutral tray menu tree - ONE source for Gtk and DBus trays."""
+        tree = []
+        statuses = self.parse_status() or []
+        if not statuses:
+            tree.append({"kind": "item", "label": "No device is being remapped",
+                         "disabled": True})
+        for status in statuses:
+            names = [
+                line for line in (ask_daemon("PROFILES %s" % status["identity"]) or [])
+                if line != "OK" and not line.startswith("ERR")
+            ]
+            tree.append({
+                "kind": "device", "label": status["name"],
+                "children": [
+                    {"label": name, "check": name == status["profile"],
+                     "action": (lambda identity=status["identity"], name=name:
+                                ask_daemon("SWITCH %s %s" % (identity, name)))}
+                    for name in names
+                ],
+            })
+        tree.append({"kind": "sep"})
+        tree.append({"kind": "item", "label": "Open remapper",
+                     "action": lambda: self.present()})
+        tree.append({"kind": "item", "label": "Stop the remapper",
+                     "action": lambda: ask_daemon("EXIT")})
+        tree.append({"kind": "item", "label": "Quit",
+                     "action": self.on_quit})
+        return tree
+
+    def build_tray_menu(self):
+        """Render the tray tree as a Gtk.Menu (AppIndicator backend)."""
+        for child in self.tray_menu.get_children():
+            self.tray_menu.remove(child)
+        if not TRAY and sni_tray is not None:
+            return  # the DBus tray serves the very same tree
+        for entry in self.tray_tree():
+            if entry["kind"] == "sep":
+                self.tray_menu.append(Gtk.SeparatorMenuItem())
+                continue
+            item = Gtk.MenuItem(label=entry["label"])
+            if entry.get("disabled"):
+                item.set_sensitive(False)
+            children = entry.get("children", [])
+            if children:
+                submenu = Gtk.Menu()
+                for child in children:
+                    check = Gtk.CheckMenuItem(label=child["label"])
+                    check.set_active(bool(child.get("check")))
+                    check.connect("activate", lambda _item, action=child["action"]:
+                                  action())
+                    submenu.append(check)
+                item.set_submenu(submenu)
+            else:
+                action = entry.get("action")
+                if action:
+                    item.connect("activate",
+                                 lambda _item, action=action: action())
+            self.tray_menu.append(item)
+        self.tray_menu.show_all()
+
+    def on_close(self, *_args):
+        """Closing the window does NOT end the program (tray rule)."""
+        self.hide()
+        return True
+
+    def on_quit(self, *_args):
+        Gtk.main_quit()
+
+
+
+class EditorWindow(Gtk.Window):
+    """The visual profile editor: keys, combinations, general settings
+    and per-app rules - no hand editing of the .txt needed."""
+
+    def __init__(self, main_window, identity, profile_name):
+        super().__init__(title="Edit profile: %s" % profile_name)
+        self.set_default_size(900, 560)
+        self.main = main_window
+        self.identity = identity
+        self.profile_name = profile_name
+        import kru_profile
+
+        self.profile, self.path = self.load_profile()
+        if self.profile is None:
+            return
+        self.keys = [
+            line for line in (ask_daemon("LISTKEYS %s" % identity) or [])
+            if line != "OK" and not line.startswith("ERR")
+        ]
+        if not self.keys:
+            self.keys = sorted(kru_profile.KEY_TABLE.keys())
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        outer.set_border_width(10)
+        self.add(outer)
+
+        header = Gtk.Label(xalign=0)
+        header.set_markup(
+            "<b>%s</b>\n<small>device %s - changes apply after saving "
+            "(the daemon reloads).</small>" % (
+                GLib.markup_escape_text(profile_name), GLib.markup_escape_text(identity)))
+        outer.pack_start(header, False, False, 0)
+
+        self.tabs = Gtk.Notebook()
+        outer.pack_start(self.tabs, True, True, 0)
+        self.build_keys_tab()
+        self.build_combo_tab()
+        self.build_general_tab()
+        self.build_app_tab()
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.status = Gtk.Label(xalign=0)
+        self.status.set_hexpand(True)
+        buttons.pack_start(self.status, True, True, 0)
+        save = Gtk.Button(label="Save profile")
+        save.connect("clicked", self.on_save)
+        buttons.pack_start(save, False, False, 0)
+        close = Gtk.Button(label="Close")
+        close.connect("clicked", lambda *_: self.destroy())
+        buttons.pack_start(close, False, False, 0)
+        outer.pack_start(buttons, False, False, 0)
+
+        footer = Gtk.Label(xalign=0.5, label=BRANDING)
+        outer.pack_start(footer, False, False, 0)
+        self.show_all()
+
+    # ------------------------------------------------------------- load
+    def load_profile(self):
+        import kru_profile
+        config = os.path.join(
+            os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+            "key-remapper-ultra", "profiles")
+        try:
+            for entry in sorted(os.listdir(config)):
+                if not entry.endswith(".txt"):
+                    continue
+                path = os.path.join(config, entry)
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read()
+                try:
+                    profile = kru_profile.Profile.parse(text)
+                except kru_profile.ProfileError:
+                    continue
+                if profile.name == self.profile_name and \
+                        "%04x:%04x" % (profile.vendor, profile.product) == self.identity:
+                    return profile, path
+        except OSError:
+            pass
+        dialog = Gtk.MessageDialog(
+            transient_for=self.main, flags=0, message_type=Gtk.MessageType.WARNING,
+            buttons=Gtk.ButtonsType.OK, text="This profile cannot be edited here")
+        dialog.format_secondary_text(
+            "The profile has no file in your user folder (it is a system or\n"
+            "hardware profile). Create your own template first:\n"
+            "button \"New profile from device\" in the main window.")
+        dialog.run()
+        dialog.destroy()
+        self.destroy()
+        return None, None
+
+    # ---------------------------------------------------------- keys tab
+    def build_keys_tab(self):
+        import kru_profile
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.key_list = Gtk.ListBox()
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.add(self.key_list)
+        scroller.set_min_content_width(260)
+        box.pack_start(scroller, False, False, 0)
+
+        form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        form.set_valign(Gtk.Align.START)
+        self.alias_label = Gtk.Label(xalign=0, label="Key: (select one)")
+        form.pack_start(self.alias_label, False, False, 0)
+        self.alias_entry = Gtk.Entry()
+        self.alias_entry.set_placeholder_text("Own name for the key (alias, optional)")
+        form.pack_start(self.alias_entry, False, False, 0)
+
+        press_label = Gtk.Label(xalign=0, label="On press")
+        form.pack_start(press_label, False, False, 0)
+        self.press_entry = Gtk.Entry()
+        self.press_entry.set_placeholder_text("e.g. key:b  combo:leftctrl+w  text:hi  dpi:next")
+        form.pack_start(self.press_entry, False, False, 0)
+
+        hold_label = Gtk.Label(xalign=0, label="On hold (after the milliseconds below)")
+        form.pack_start(hold_label, False, False, 0)
+        hold_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.hold_spin = Gtk.SpinButton.new_with_range(0, 600000, 50)
+        self.hold_spin.set_tooltip_text("0 = no hold trigger")
+        hold_row.pack_start(self.hold_spin, False, False, 0)
+        self.hold_entry = Gtk.Entry()
+        self.hold_entry.set_placeholder_text("e.g. profile:Media  command:flameshot gui")
+        self.hold_entry.set_hexpand(True)
+        hold_row.pack_start(self.hold_entry, True, True, 0)
+        form.pack_start(hold_row, False, False, 0)
+
+        apply_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        apply_button = Gtk.Button(label="Apply to key")
+        apply_button.connect("clicked", self.on_apply_key)
+        apply_row.pack_start(apply_button, False, False, 0)
+        clear_button = Gtk.Button(label="Remove all rules for this key")
+        clear_button.connect("clicked", self.on_clear_key)
+        apply_row.pack_start(clear_button, False, False, 0)
+        form.pack_start(apply_row, False, False, 0)
+
+        help_label = Gtk.Label(xalign=0)
+        help_label.set_markup(
+            "<small>Actions: key:b | combo:leftctrl+w | text:Hello | scroll:up | "
+            "joystick:left | profile:Name | dpi:next | antilock:toggle | "
+            "program:/usr/bin/x | file:/path | script:/path | command:echo hi | "
+            "custom:keys | none</small>")
+        help_label.set_line_wrap(True)
+        form.pack_start(help_label, False, False, 0)
+        box.pack_start(form, True, True, 0)
+        self.tabs.append_page(box, Gtk.Label(label="Keys"))
+
+        self.key_rows = {}
+        for name in self.keys:
+            code = kru_profile.key_code(name)
+            if code is None:
+                continue
+            label_text = self.profile.key_label(code)
+            summary = self.behavior_summary(code)
+            row = Gtk.ListBoxRow()
+            label = Gtk.Label(xalign=0)
+            label.set_markup("<b>%s</b>\n<small>%s</small>" % (GLib.markup_escape_text(label_text), GLib.markup_escape_text(summary)))
+            label.set_margin_start(6)
+            label.set_margin_end(6)
+            row.add(label)
+            self.key_list.add(row)
+            self.key_rows[code] = row
+        self.key_list.connect("row_selected", self.on_key_selected)
+
+    def behavior_summary(self, code):
+        behaviors = self.profile.key_rules.get(code)
+        if not behaviors:
+            return "not remapped (standard)"
+        parts = []
+        for behavior in behaviors:
+            if behavior["hold_ms"] is None:
+                parts.append("press: %s" % behavior["action"])
+            else:
+                parts.append("hold %dms: %s" % (behavior["hold_ms"], behavior["action"]))
+        return " ; ".join(parts)
+
+    def on_key_selected(self, _box, row):
+        import kru_profile
+        if row is None:
+            return
+        code = None
+        for candidate, key_row in self.key_rows.items():
+            if key_row is row:
+                code = candidate
+                break
+        if code is None:
+            return
+        self.current_key = code
+        self.alias_label.set_text("Key: %s" % self.profile.key_label(code))
+        self.alias_entry.set_text(self.profile.aliases.get(code, ""))
+        behaviors = self.profile.key_rules.get(code, [])
+        press = ""
+        hold = ""
+        hold_ms = 0
+        for behavior in behaviors:
+            if behavior["hold_ms"] is None:
+                press = behavior["action"]
+            else:
+                hold = behavior["action"]
+                hold_ms = behavior["hold_ms"]
+        self.press_entry.set_text(press)
+        self.hold_entry.set_text(hold)
+        self.hold_spin.set_value(hold_ms)
+
+    def on_apply_key(self, _button):
+        import kru_profile
+        if not hasattr(self, "current_key"):
+            self.status.set_text("Select a key on the left first.")
+            return
+        code = self.current_key
+        press = self.press_entry.get_text().strip()
+        hold = self.hold_entry.get_text().strip()
+        hold_ms = int(self.hold_spin.get_value())
+        behaviors = []
+        if press:
+            ok, error = kru_profile.validate_action(press)
+            if not ok:
+                self.status.set_text("Press action: %s" % error)
+                return
+            behaviors.append({"hold_ms": None, "action": press})
+        if hold and hold_ms > 0:
+            ok, error = kru_profile.validate_action(hold)
+            if not ok:
+                self.status.set_text("Hold action: %s" % error)
+                return
+            behaviors.append({"hold_ms": hold_ms, "action": hold})
+        if hold and hold_ms == 0:
+            self.status.set_text("A hold action needs a hold time above 0 ms.")
+            return
+        if behaviors:
+            self.profile.key_rules[code] = behaviors
+        else:
+            self.profile.key_rules.pop(code, None)
+        alias = self.alias_entry.get_text().strip()
+        if alias:
+            self.profile.aliases[code] = alias
+        else:
+            self.profile.aliases.pop(code, None)
+        self.refresh_key_row(code)
+        self.status.set_text("Key updated (not saved yet).")
+
+    def on_clear_key(self, _button):
+        if not hasattr(self, "current_key"):
+            return
+        self.profile.key_rules.pop(self.current_key, None)
+        self.refresh_key_row(self.current_key)
+        self.status.set_text("Rules removed (not saved yet).")
+
+    def refresh_key_row(self, code):
+        row = self.key_rows.get(code)
+        if row is None:
+            return
+        label = row.get_child()
+        label.set_markup("<b>%s</b>\n<small>%s</small>" % (
+            GLib.markup_escape_text(self.profile.key_label(code)),
+            GLib.markup_escape_text(self.behavior_summary(code))))
+
+    # -------------------------------------------------------- combos tab
+    def build_combo_tab(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.combo_list = Gtk.ListBox()
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.add(self.combo_list)
+        box.pack_start(scroller, True, True, 0)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.combo_keys_entry = Gtk.Entry()
+        self.combo_keys_entry.set_placeholder_text("keys, e.g. leftctrl+g")
+        row.pack_start(self.combo_keys_entry, True, True, 0)
+        self.combo_hold_spin = Gtk.SpinButton.new_with_range(0, 600000, 50)
+        self.combo_hold_spin.set_tooltip_text("0 = fires on completion")
+        row.pack_start(self.combo_hold_spin, False, False, 0)
+        self.combo_action_entry = Gtk.Entry()
+        self.combo_action_entry.set_placeholder_text("action, e.g. text:gg")
+        row.pack_start(self.combo_action_entry, True, True, 0)
+        add_button = Gtk.Button(label="Add")
+        add_button.connect("clicked", self.on_add_combo)
+        row.pack_start(add_button, False, False, 0)
+        remove_button = Gtk.Button(label="Remove selected")
+        remove_button.connect("clicked", self.on_remove_combo)
+        row.pack_start(remove_button, False, False, 0)
+        box.pack_start(row, False, False, 0)
+        hint = Gtk.Label(xalign=0, label=(
+            "A combination fires when ALL its keys are held; with a hold time\n"
+            "only after that time (a broken combination never fires)."))
+        box.pack_start(hint, False, False, 0)
+        self.tabs.append_page(box, Gtk.Label(label="Combinations"))
+        self.refresh_combo_list()
+
+    def refresh_combo_list(self):
+        for child in self.combo_list.get_children():
+            self.combo_list.remove(child)
+        for index, rule in enumerate(self.profile.combo_rules):
+            import kru_profile
+            label = Gtk.Label(xalign=0)
+            keys_text = "+".join(kru_profile.key_name(code) for code in rule["keys"])
+            if rule["hold_ms"]:
+                text = "<b>%s</b> - hold %d ms: %s" % (GLib.markup_escape_text(keys_text), rule["hold_ms"], GLib.markup_escape_text(rule["action"]))
+            else:
+                text = "<b>%s</b> - %s" % (GLib.markup_escape_text(keys_text), GLib.markup_escape_text(rule["action"]))
+            label.set_markup(text)
+            label.set_margin_start(6)
+            row = Gtk.ListBoxRow()
+            row.add(label)
+            row.combo_index = index
+            self.combo_list.add(row)
+        self.combo_list.show_all()
+
+    def on_add_combo(self, _button):
+        import kru_profile
+        keys_text = self.combo_keys_entry.get_text().strip()
+        action = self.combo_action_entry.get_text().strip()
+        hold_ms = int(self.combo_hold_spin.get_value())
+        if not keys_text or not action:
+            self.status.set_text("Combination needs keys and an action.")
+            return
+        keys = kru_profile.parse_key_list(keys_text)
+        if not keys or len(keys) < 2:
+            self.status.set_text("The keys must be two or more known key names (a+b).")
+            return
+        ok, error = kru_profile.validate_action(action)
+        if not ok:
+            self.status.set_text("Combination action: %s" % error)
+            return
+        self.profile.combo_rules.append(
+            {"keys": keys, "hold_ms": hold_ms if hold_ms > 0 else None, "action": action})
+        self.combo_keys_entry.set_text("")
+        self.combo_action_entry.set_text("")
+        self.combo_hold_spin.set_value(0)
+        self.refresh_combo_list()
+        self.status.set_text("Combination added (not saved yet).")
+
+    def on_remove_combo(self, _button):
+        row = self.combo_list.get_selected_row()
+        if row is None:
+            self.status.set_text("Select a combination first.")
+            return
+        del self.profile.combo_rules[row.combo_index]
+        self.refresh_combo_list()
+        self.status.set_text("Combination removed (not saved yet).")
+
+    # ------------------------------------------------------- general tab
+    def build_general_tab(self):
+        import kru_profile
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_valign(Gtk.Align.START)
+        name_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        name_row.pack_start(Gtk.Label(label="Profile name:"), False, False, 0)
+        self.name_entry = Gtk.Entry()
+        self.name_entry.set_text(self.profile.name)
+        name_row.pack_start(self.name_entry, True, True, 0)
+        box.pack_start(name_row, False, False, 0)
+
+        self.antilock_check = Gtk.CheckButton(label="Prevent mutual key lock (anti-lock)")
+        self.antilock_check.set_active(self.profile.anti_lock)
+        self.antilock_check.set_tooltip_text(
+            "Two keys on the same axis: the newest input wins instead of cancelling out.")
+        box.pack_start(self.antilock_check, False, False, 0)
+
+        dpi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        dpi_row.pack_start(Gtk.Label(label="Pointer speed steps (dpi):"), False, False, 0)
+        self.dpi_entry = Gtk.Entry()
+        self.dpi_entry.set_text(",".join(str(s) for s in self.profile.dpi_steps))
+        self.dpi_entry.set_tooltip_text(
+            "Comma separated; dpi:next climbs this ladder and wraps at the top.")
+        dpi_row.pack_start(self.dpi_entry, True, True, 0)
+        box.pack_start(dpi_row, False, False, 0)
+
+        info = Gtk.Label(xalign=0)
+        info.set_markup("<small>Device: %s (%s)\nFile: %s</small>" % (
+            GLib.markup_escape_text(self.profile.device_name or self.identity),
+            self.identity, GLib.markup_escape_text(self.path)))
+        box.pack_start(info, False, False, 0)
+        self.tabs.append_page(box, Gtk.Label(label="General"))
+
+    # ----------------------------------------------------------- app tab
+    def build_app_tab(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.pack_start(Gtk.Label(xalign=0, label=(
+            "One rule per line: process = profile name\n"
+            "default = keep | hardware | <profile name>")), False, False, 0)
+        self.app_view = Gtk.TextView()
+        buffer_ = self.app_view.get_buffer()
+        lines = ["%s = %s" % (p, n) for p, n in self.profile.app_rules]
+        lines.append("default = %s" % self.profile.app_default)
+        buffer_.set_text("\n".join(lines))
+        scroller = Gtk.ScrolledWindow()
+        scroller.add(self.app_view)
+        box.pack_start(scroller, True, True, 0)
+        self.tabs.append_page(box, Gtk.Label(label="Per app"))
+
+    # -------------------------------------------------------------- save
+    def on_save(self, _button):
+        import kru_profile
+        profile = self.profile
+        new_name = self.name_entry.get_text().strip()
+        if not new_name:
+            self.status.set_text("The profile needs a name.")
+            return
+        profile.name = new_name
+        profile.anti_lock = self.antilock_check.get_active()
+        steps = [int(p) for p in self.dpi_entry.get_text().split(",") if p.strip().isdigit()]
+        if not steps:
+            self.status.set_text("The pointer speed steps must be numbers (80,160,...).")
+            return
+        profile.dpi_steps = steps
+        app_rules = []
+        app_default = "keep"
+        buffer_ = self.app_view.get_buffer()
+        text = buffer_.get_text(buffer_.get_start_iter(), buffer_.get_end_iter(), False)
+        for line in text.splitlines():
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if "=" not in line:
+                self.status.set_text("Per app line without '=': %s" % line)
+                return
+            left, right = (part.strip() for part in line.split("=", 1))
+            if left.lower() == "default":
+                if right.lower() not in ("keep", "hardware") and right not in [
+                        p for p, _n in profile.app_rules]:
+                    # a fixed preset profile name is allowed as-is
+                    app_default = right
+                else:
+                    app_default = right.lower() if right.lower() in ("keep", "hardware") else right
+                continue
+            app_rules.append((left.lower(), right))
+        profile.app_rules = app_rules
+        profile.app_default = app_default
+        try:
+            content = profile.serialize()
+        except Exception as exc:  # noqa: BLE001
+            self.status.set_text("Serialize error: %s" % exc)
+            return
+        try:
+            with open(self.path, "w", encoding="utf-8") as handle:
+                handle.write(content)
+        except OSError as exc:
+            self.status.set_text("Cannot write %s: %s" % (self.path, exc))
+            return
+        ask_daemon("RELOAD")
+        self.status.set_text("Saved and reloaded.")
+        if self.main:
+            self.main.refresh()
+
+
+def main():
+    _apply_system_theme()
+    window = Window()
+    if not TRAY:
+        # Without a tray library the close button quits the GUI (the
+        # daemon itself keeps running as a user service).
+        window.disconnect_by_func(window.on_close)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

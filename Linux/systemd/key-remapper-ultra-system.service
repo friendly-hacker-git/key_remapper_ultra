@@ -1,0 +1,24 @@
+# Made with Open Code (AI) for the world
+# OPTIONAL system unit: starts at BOOT (before login) with maximum
+# priority. Enable once with:
+#   sudo systemctl enable --now key-remapper-ultra-system.service
+# after setting your user name in the User= line below.
+[Unit]
+Description=Key Remapper Ultra daemon (system, maximum priority)
+After=systemd-udevd.service
+Wants=systemd-udevd.service
+
+[Service]
+Type=simple
+User=REPLACE_WITH_YOUR_USER
+ExecStart=/usr/bin/kru run
+Restart=on-failure
+RestartSec=2
+# Maximum priority: the remapper must keep up even under heavy load.
+Nice=-15
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=5
+IOSchedulingClass=realtime
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+{
+  "bundle_id": "com.opencode.KeyRemapperUltra",
+  "name": "Key Remapper Ultra",
+  "app_name": "Key Remapper Ultra",
+  "version": "0.1.0",
+  "executable": "target/aarch64-apple-darwin/release/kru",
+  "icon": "kru-icon.svg",
+  "min_os": "12.0"
+}
