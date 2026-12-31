@@ -1,7 +1,7 @@
 {
   "name": "key-remapper-ultra-windows",
   "app": "Key Remapper Ultra",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "release": 1,
   "summary": "Profile based key remapping for every input device",
   "description": [
@@ -10,7 +10,7 @@
     "anti-lock, pointer speed steps, per-app rules, system tray control.",
     "Same profiles and engine as the Linux version, no admin rights needed."
   ],
-  "homepage": "https://github.com/opencode-ai/key-remapper-ultra",
+  "homepage": "https://github.com/friendly-hacker-git/key_remapper_ultra",
   "license": "CC0-1.0",
   "maintainer": "Open Code (AI) with @FriendlyHacker <noreply@localhost>",
   "targets": [
@@ -18,7 +18,7 @@
   ],
   "outputs": {
     "exe_app": "Key Remapper Ultra.exe",
-    "exe_setup": "Key Remapper Ultra Install.exe"
+    "exe_setup": "Key_Remapper_Ultra_Install.exe"
   },
   "windows": {
     "source": "windows/app",
