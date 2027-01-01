@@ -1,105 +1,78 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- Made with Open Code (AI) for the world -->
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Key Remapper Ultra for macOS - Preview</title>
+<title>Key Remapper Ultra - macOS - Preview</title>
 <style>
-body{margin:0;background:#14161a;color:#e8eaf0;font-family:system-ui,sans-serif;line-height:1.5}
-.wrap{max-width:1180px;margin:0 auto;padding:24px}
-header h1{margin:0;font-size:32px}
-.tagline{color:#9aa3b2;margin:4px 0 10px}
-.badge{display:inline-block;background:#232733;border:1px solid #3a3f4d;border-radius:6px;padding:2px 10px;font-size:12px}
-section{margin:28px 0}
-h2{border-bottom:1px solid #2a2d34;padding-bottom:6px;font-size:22px}
-.muted{color:#9aa3b2}
-pre{background:#0d0f13;border:1px solid #2a2d34;border-radius:10px;padding:14px;overflow:auto;font-size:13px}
-.note{background:#1b2436;border:1px solid #31435f;border-radius:10px;padding:12px}
-.schematic{background:#1b1e25;border:1px solid #2a2d34;border-radius:10px;padding:14px;margin:10px 0}
-.menubar{display:flex;gap:14px;align-items:center;background:#232733;border:1px solid #3a3f4d;border-radius:8px;padding:6px 12px;font-size:13px}
-.menubar .app{font-weight:bold}
-.menubar .kru{color:#c4b5fd;font-weight:bold}
-.menu{background:#20242e;border:1px solid #3a3f4d;border-radius:8px;padding:8px;width:300px;font-size:13px;margin:8px 0 8px 60px;box-shadow:0 8px 20px rgba(0,0,0,.4)}
-.menu .mi{padding:6px 10px;border-radius:6px}
-.menu .mi.sub{color:#c4b5fd}
-.menu .sep{border-top:1px solid #3a3f4d;margin:6px 0}
-.check{color:#7ee787}
-footer{margin:30px 0 10px;color:#9aa3b2;font-size:12px;border-top:1px solid #2a2d34;padding-top:10px}
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 26px 32px; background: #14161b; color: #e5e8ee;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         line-height: 1.45; }
+  @media (prefers-color-scheme: light) {
+    body { background: #f4f5f7; color: #1d2026; }
+    h2 { color: #1d2026; }
+    .out { background: #101319; color: #e5e8ee; border-color: #c4c9d3; }
+    .win { border-color: #b9c0cc; }
+    .caption { color: #4d5563; }
+    footer { color: #5a6270; }
+  }
+  header { margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid #2b313d; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; }
+  .sub { margin: 0; font-size: 13px; color: #9aa3b2; }
+  main { max-width: 1280px; margin: 0 auto; }
+  header, footer { max-width: 1280px; margin-left: auto; margin-right: auto; }
+  section { margin: 0 0 24px; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: #e5e8ee; }
+  .caption { margin: 0 0 9px; font-size: 12.5px; color: #a3acbb; }
+  .win { display: inline-block; max-width: 100%; border: 1px solid #3a4252;
+         background: #ffffff; line-height: 0; }
+  img.pv-img { display: block; max-width: 100%; height: auto; }
+  .page-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #3a4252;
+               background: #ffffff; }
+  .out { margin: 0; padding: 12px 14px; background: #0d1016; color: #e4e7ed;
+         border: 1px solid #2b3240; font: 12.5px/1.5 ui-monospace, SFMono-Regular,
+         Menlo, Consolas, "Liberation Mono", monospace;
+         white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+  footer { margin-top: 20px; font-size: 11.5px; color: #8b95a5; }
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-<h1>Key Remapper Ultra for macOS</h1>
-<div class="tagline">Profile based key remapping for every input device - same engine and .txt profiles as the Linux and Windows versions.</div>
-<span class="badge">v0.1.0</span>
-<span class="badge">Rust, zero dependencies</span>
-<span class="badge">CGEventTap - no admin rights</span>
-</header>
-
-<section>
-<h2>Preview note</h2>
-<div class="note">This is a <b>schematic preview</b> of the user interface
-(the source type checks on Linux; the binary builds on any Mac with one
-command - live screenshots follow after the first Mac runs). The program
-is a faceless app (LSUIElement): no Dock icon, the menu bar item is the
-whole interface.</div>
-</section>
-
-<section>
-<h2>Menu bar (the control centre)</h2>
-<div class="schematic">
-<div class="menubar"><span class="app">&#63743; App</span><span>File</span><span>Edit</span><span style="flex:1"></span><span class="kru">KRU</span><span>&#128267;</span><span>&#128267;</span><span>Mon 23. 19:00</span></div>
-<div class="menu">
-<div class="mi sub">Razer Tartarus V2 &#9656;</div>
-<div class="mi"><span class="check">&#10003;</span> Gaming</div>
-<div class="mi">Media</div>
-<div class="mi">Typing</div>
-<div class="sep"></div>
-<div class="mi sub">Logitech G502 &#9656;</div>
-<div class="mi"><span class="check">&#10003;</span> Standard</div>
-<div class="mi">Sniper</div>
-<div class="sep"></div>
-<div class="mi">Open profiles folder</div>
-<div class="mi">Stop the remapper</div>
+<header><h1>Key Remapper Ultra - macOS - Preview</h1><p class="sub">Window-only renders of the macOS status menu and notification banner, plus a sample profile - no desktop.</p></header>
+<main>
+<section data-pv-block="1"><h2>Tray menu (status item menu)</h2><p class="caption">Window-only render of the program&#x27;s NSMenu popup (titled KRU in the status area; no menu bar or dock drawn).</p><div class="win" style="padding:12px;background:#14161a;line-height:normal">
+<div class="wbox" style="padding:10px;display:inline-block"><div class="wmenu">
+<div class="wmi wmi-sub">Razer Tartarus V2 &#9656;</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;<span class="wcheck">&#10003;</span> Gaming</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Media</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Typing</div>
+<div class="wsep"></div>
+<div class="wmi wmi-sub">Logitech G502 &#9656;</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;<span class="wcheck">&#10003;</span> Standard</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Sniper</div>
+<div class="wsep"></div>
+<div class="wmi">Open profiles folder</div>
+<div class="wmi">Stop the remapper</div>
+<div class="wmi">Quit</div>
+</div></div>
+</div></section>
+<section data-pv-block="1"><h2>Accessibility permission notice</h2><p class="caption">Window-only render of the NSUserNotification banner the program sends when the Accessibility permission is missing (title and text from MacOS/src/app.rs).</p><div class="win" style="padding:12px;background:#14161a;line-height:normal">
+<div class="wbox" style="width:460px;padding:14px;background:#2c2f36;border-radius:10px">
+<div style="font-weight:600;margin-bottom:4px">Key Remapper Ultra</div>
+<div>The Accessibility permission is missing (System Settings &gt; Privacy &amp; Security &gt; Accessibility). Enable it for this program, then start it again.</div>
 </div>
-<div class="muted">The tray opens the profiles folder in Finder - the .txt
-files are the editor content on this port (the visual editor is the
-Linux GUI's feature, planned here).</div>
-</div>
-</section>
-
-<section>
-<h2>The one permission (instead of admin rights)</h2>
-<pre>System Settings > Privacy & Security > Accessibility
-> allow "Key Remapper Ultra"
-
-The program shows this hint itself when the permission is missing.</pre>
-</section>
-
-<section>
-<h2>Build on a Mac (ONE command)</h2>
-<pre>bash packaging/mac-build.sh
-
-# -> packages/Key Remapper Ultra.app
-# -> packages/Key Remapper Ultra-0.1.0-macos.zip
-# -> packages/make-dmg.sh   (optional: the signed .dmg step)</pre>
-</section>
-
-<section>
-<h2>Profile format (identical on every platform)</h2>
-<pre>profile = Gaming
+</div></section>
+<section data-pv-block="1"><h2>Profile file format</h2><p class="caption">A profile .txt file in ~/Library/Application Support/key-remapper-ultra/profiles (identical format on every platform).</p><pre class="out">profile = Gaming
 device = 1532:022B | Razer Tartarus V2
 a = key:left
 d = key:right
 btn_side = combo:leftctrl+w ; hold:1000:dpi:next
 [per-app]
-safari = Browsing
-default = keep</pre>
-<div class="muted">Profiles live in ~/Library/Application Support/key-remapper-ultra/profiles.</div>
-</section>
-
-<footer>Made with Open Code (AI) for the world - Key Remapper Ultra for macOS 0.1.0 (CC0). Schematic preview; live screenshots follow after the first hardware runs.</footer>
-</div>
+steam = Media
+default = keep</pre></section>
+</main>
+<footer>Made with Open Code (AI) for the world &middot; CC0 1.0 &middot; Co-author: @FriendlyHacker</footer>
 </body>
 </html>

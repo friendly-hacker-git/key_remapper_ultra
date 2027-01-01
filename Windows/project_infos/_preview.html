@@ -1,137 +1,97 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- Made with Open Code (AI) for the world -->
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Key Remapper Ultra for Windows - Preview</title>
+<title>Key Remapper Ultra - Windows - Preview</title>
 <style>
-body{margin:0;background:#14161a;color:#e8eaf0;font-family:system-ui,sans-serif;line-height:1.5}
-.wrap{max-width:1180px;margin:0 auto;padding:24px}
-header h1{margin:0;font-size:32px}
-.tagline{color:#9aa3b2;margin:4px 0 10px}
-.badge{display:inline-block;background:#232733;border:1px solid #3a3f4d;border-radius:6px;padding:2px 10px;font-size:12px}
-section{margin:28px 0}
-h2{border-bottom:1px solid #2a2d34;padding-bottom:6px;font-size:22px}
-.muted{color:#9aa3b2}
-pre{background:#0d0f13;border:1px solid #2a2d34;border-radius:10px;padding:14px;overflow:auto;font-size:13px}
-.note{background:#1b2436;border:1px solid #31435f;border-radius:10px;padding:12px}
-.schematic{background:#1b1e25;border:1px solid #2a2d34;border-radius:10px;padding:14px;margin:10px 0}
-.schematic .bar{display:flex;gap:10px;align-items:center;margin:6px 0}
-.window{border:1px solid #3a3f4d;border-radius:10px;overflow:hidden;margin:10px 0}
-.window .title{background:#232733;padding:8px 12px;font-size:13px;border-bottom:1px solid #3a3f4d;display:flex;justify-content:space-between}
-.window .body{padding:14px}
-.row{display:flex;gap:12px;align-items:center;background:#20242e;border:1px solid #2a2d34;border-radius:8px;padding:10px;margin:8px 0}
-.row .name{flex:1}
-.ctl{background:#2a3040;border:1px solid #3a3f4d;border-radius:6px;padding:4px 10px;font-size:12px}
-.ctl.btn{background:#3b2f6e;border-color:#6d5bd0;cursor:default}
-.menu{background:#20242e;border:1px solid #3a3f4d;border-radius:8px;padding:8px;width:280px;font-size:13px}
-.menu .mi{padding:6px 10px;border-radius:6px}
-.menu .mi.sub{color:#c4b5fd}
-.menu .sep{border-top:1px solid #3a3f4d;margin:6px 0}
-.menu .mi.hint{color:#9aa3b2}
-.check{color:#7ee787}
-footer{margin:30px 0 10px;color:#9aa3b2;font-size:12px;border-top:1px solid #2a2d34;padding-top:10px}
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 26px 32px; background: #14161b; color: #e5e8ee;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         line-height: 1.45; }
+  @media (prefers-color-scheme: light) {
+    body { background: #f4f5f7; color: #1d2026; }
+    h2 { color: #1d2026; }
+    .out { background: #101319; color: #e5e8ee; border-color: #c4c9d3; }
+    .win { border-color: #b9c0cc; }
+    .caption { color: #4d5563; }
+    footer { color: #5a6270; }
+  }
+  header { margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid #2b313d; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; }
+  .sub { margin: 0; font-size: 13px; color: #9aa3b2; }
+  main { max-width: 1280px; margin: 0 auto; }
+  header, footer { max-width: 1280px; margin-left: auto; margin-right: auto; }
+  section { margin: 0 0 24px; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: #e5e8ee; }
+  .caption { margin: 0 0 9px; font-size: 12.5px; color: #a3acbb; }
+  .win { display: inline-block; max-width: 100%; border: 1px solid #3a4252;
+         background: #ffffff; line-height: 0; }
+  img.pv-img { display: block; max-width: 100%; height: auto; }
+  .page-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #3a4252;
+               background: #ffffff; }
+  .out { margin: 0; padding: 12px 14px; background: #0d1016; color: #e4e7ed;
+         border: 1px solid #2b3240; font: 12.5px/1.5 ui-monospace, SFMono-Regular,
+         Menlo, Consolas, "Liberation Mono", monospace;
+         white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+  footer { margin-top: 20px; font-size: 11.5px; color: #8b95a5; }
 </style>
 </head>
 <body>
-<div class="wrap">
-<header>
-<h1>Key Remapper Ultra for Windows</h1>
-<div class="tagline">Profile based key remapping for every input device - same engine and .txt profiles as the Linux version.</div>
-<span class="badge">v0.1.0</span>
-<span class="badge">Rust, zero dependencies</span>
-<span class="badge">no admin rights</span>
-</header>
-
-<section>
-<h2>Preview note</h2>
-<div class="note">This is a <b>schematic preview</b> of the Win32 user interface
-(the program builds on Linux, so no live screenshots exist yet - they follow
-after the first runs on Windows machines). Everything shown below is
-implemented in the shipped <code>kru.exe</code>: the system tray with one
-profile menu per device, the main window with the visual profile editor.</div>
-</section>
-
-<section>
-<h2>System tray (the control centre)</h2>
-<div class="schematic">
-<div class="bar"><div class="ctl">Taskbar</div><div class="ctl">System tray</div><div class="ctl btn">KRU</div></div>
-<div class="menu">
-<div class="mi sub">Razer Tartarus V2 &#9656;</div>
-<div class="mi"><span class="check">&#10003;</span> Gaming</div>
-<div class="mi">Media</div>
-<div class="mi">Typing</div>
-<div class="sep"></div>
-<div class="mi sub">Logitech G502 &#9656;</div>
-<div class="mi"><span class="check">&#10003;</span> Standard</div>
-<div class="mi">Sniper</div>
-<div class="sep"></div>
-<div class="mi">Open remapper</div>
-<div class="mi">Stop the remapper</div>
-</div>
-<div class="muted">Right click opens the menu; quitting happens only here
-(closing the window just hides it - the project rule).</div>
-</div>
-</section>
-
-<section>
-<h2>Main window</h2>
-<div class="window">
-<div class="title"><span>Key Remapper Ultra</span><span>_ &#9634; &#10005;</span></div>
-<div class="body">
-<div class="row"><b>Key Remapper Ultra</b> - Profile based key remapping - the daemon does the work, this window steers it.</div>
-<div class="row"><div class="ctl">Device:</div><div class="ctl">Razer Tartarus V2</div><div class="ctl btn">New profile from device</div><div class="ctl btn">Export profiles</div><div class="ctl btn">Import profiles</div></div>
-<div class="row"><div class="name"><b>Razer Tartarus V2</b><br><small>1532:022b</small></div><div class="ctl">Gaming &#9662;</div><div class="ctl">&#9745; Anti-lock</div><div class="ctl">320 dpi</div><div class="ctl btn">Edit profile</div></div>
-<div class="row"><div class="name"><b>Logitech G502</b><br><small>046d:c52b</small></div><div class="ctl">Standard &#9662;</div><div class="ctl">&#9745; Anti-lock</div><div class="ctl">640 dpi</div><div class="ctl btn">Edit profile</div></div>
-<div class="row"><div class="ctl btn">Stop the remapper</div><div class="name">On exit: &#9679; restore all standard functions &nbsp; &#9675; keep the current mapping &nbsp; &#9745; Start with Windows (this user)</div></div>
-<div class="row muted">2 device(s) present, 2 remapped - closing this window changes nothing (the tray icon is the control).</div>
-<div class="row muted" style="text-align:right">Made with Open Code (AI) for the world</div>
+<header><h1>Key Remapper Ultra - Windows - Preview</h1><p class="sub">Window-only renders of the Windows GUI controls and a sample profile - no desktop environment.</p></header>
+<main>
+<section data-pv-block="1"><h2>Main window</h2><p class="caption">Window-only HTML/CSS render of the Win32 main window built by kru.exe (native Windows screenshot pending a Windows host).</p><div class="win" style="padding:12px;background:#14161a;line-height:normal">
+<div class="wbox"><div class="wtitle"><span>Key Remapper Ultra</span><span>_ &#9634; &#10005;</span></div><div class="wbody">
+<div class="wrow"><b>Key Remapper Ultra</b> - Profile based key remapping - the daemon does the work, this window steers it.</div>
+<div class="wrow"><span class="wctl">Device:</span><span class="wctl">Razer Tartarus V2</span><span class="wctl wbtn">New profile from device</span><span class="wctl wbtn">Export profiles</span><span class="wctl wbtn">Import profiles</span></div>
+<div class="wrow"><div class="wname"><b>Razer Tartarus V2</b><br><small class="wnote">1532:022b</small></div><span class="wctl">Gaming &#9662;</span><span class="wctl">&#9745; Anti-lock</span><span class="wctl">320 dpi</span><span class="wctl wbtn">Edit profile</span></div>
+<div class="wrow"><div class="wname"><b>Logitech G502</b><br><small class="wnote">046d:c52b</small></div><span class="wctl">Standard &#9662;</span><span class="wctl">&#9745; Anti-lock</span><span class="wctl">640 dpi</span><span class="wctl wbtn">Edit profile</span></div>
+<div class="wrow"><span class="wctl wbtn">Stop the remapper</span><span class="wname">On exit: &#9679; restore all standard functions &nbsp; &#9675; keep the current mapping &nbsp; &#9745; Start with Windows (this user)</span></div>
+<div class="wrow wnote">2 device(s) present, 2 remapped - closing this window changes nothing (the tray icon is the control).</div>
+</div></div>
+</div></section>
+<section data-pv-block="1"><h2>Profile editor</h2><p class="caption">Window-only render of the visual profile editor inside the main window.</p><div class="win" style="padding:12px;background:#14161a;line-height:normal">
+<div class="wbox"><div class="wtitle"><span>Edit profile: Gaming</span><span>_ &#9634; &#10005;</span></div><div class="wbody">
+<div style="margin-bottom:8px">
+<div class="wctl wkeylist">Key - select one, edit it on the right<br>&#9656; a - key:left<br>&#9656; d - key:right<br><b>&#9656; btn_side - combo:leftctrl+w</b><br>&#9656; f - hold 2000ms: profile:Media<br>&#9656; leftshift - Push-to-talk</div>
+<div style="display:inline-block;vertical-align:top">
+<div class="wbar"><span class="wctl">Alias (own name):</span><span class="wctl">Push-to-talk</span></div>
+<div class="wbar"><span class="wctl">Press action:</span><span class="wctl">combo:leftctrl+w</span><span class="wctl wbtn">Apply to key</span></div>
+<div class="wbar"><span class="wctl">Hold after ms:</span><span class="wctl">1000</span><span class="wctl">Hold action:</span><span class="wctl">dpi:next</span><span class="wctl wbtn">Clear key</span></div>
 </div>
 </div>
-</section>
-
-<section>
-<h2>Visual profile editor (inside the main window)</h2>
-<div class="window">
-<div class="title"><span>Edit profile: Gaming</span><span>_ &#9634; &#10005;</span></div>
-<div class="body">
-<div class="bar">
-<div class="ctl" style="width:200px;height:180px;overflow:auto;text-align:left">
-Key - select one, edit it on the right<br>
-&#9656; a - key:left<br>
-&#9656; d - key:right<br>
-<b>&#9656; btn_side - combo:leftctrl+w</b><br>
-&#9656; f - hold 2000ms: profile:Media<br>
-&#9656; leftshift - Push-to-talk
-</div>
-<div style="flex:1">
-<div class="bar"><div class="ctl">Alias (own name):</div><div class="ctl" style="width:160px">Push-to-talk</div></div>
-<div class="bar"><div class="ctl">Press action:</div><div class="ctl" style="width:160px">combo:leftctrl+w</div><div class="ctl btn">Apply to key</div></div>
-<div class="bar"><div class="ctl">Hold after ms:</div><div class="ctl" style="width:60px">1000</div><div class="ctl">Hold action:</div><div class="ctl" style="width:120px">dpi:next</div><div class="ctl btn">Clear key</div></div>
-</div>
-</div>
-<div class="bar"><div class="ctl">Combinations (keys together)</div><div class="ctl btn">Add</div><div class="ctl btn">Remove</div></div>
-<div class="row"><div class="ctl">leftctrl+g - text:gg</div><div class="ctl">Keys:</div><div class="ctl" style="width:110px">leftctrl+g</div><div class="ctl">Action:</div><div class="ctl" style="width:110px">key:f5</div></div>
-<div class="bar"><div class="ctl">&#9745; Anti-lock (newest key wins)</div><div class="ctl">DPI steps:</div><div class="ctl" style="width:170px">80,160,320,640,1280</div></div>
-<div class="bar"><div class="ctl" style="width:220px;height:60px">default = keep<br>steam = Media</div><div class="ctl">Per app rules: one "process = profile" per line</div><div class="ctl btn">Save profile</div></div>
-</div>
-</div>
-</section>
-
-<section>
-<h2>Profile format (identical on every platform)</h2>
-<pre>profile = Gaming
+<div class="wbar"><span class="wctl">Combinations (keys together)</span><span class="wctl wbtn">Add</span><span class="wctl wbtn">Remove</span></div>
+<div class="wrow"><span class="wctl">leftctrl+g - text:gg</span><span class="wctl">Keys: leftctrl+g</span><span class="wctl">Action: key:f5</span></div>
+<div class="wbar"><span class="wctl">&#9745; Anti-lock (newest key wins)</span><span class="wctl">DPI steps: 80,160,320,640,1280</span></div>
+<div class="wbar"><span class="wctl">default = keep<br>steam = Media</span><span class="wnote">Per app rules: one "process = profile" per line</span><span class="wctl wbtn">Save profile</span></div>
+</div></div>
+</div></section>
+<section data-pv-block="1"><h2>Tray menu</h2><p class="caption">The program&#x27;s own tray popup menu (the KRU tray icon itself, without any surrounding desktop).</p><div class="win" style="padding:12px;background:#14161a;line-height:normal">
+<div class="wbox" style="padding:10px;display:inline-block"><div class="wmenu">
+<div class="wmi wmi-sub">Razer Tartarus V2 &#9656;</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;<span class="wcheck">&#10003;</span> Gaming</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Media</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Typing</div>
+<div class="wsep"></div>
+<div class="wmi wmi-sub">Logitech G502 &#9656;</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;<span class="wcheck">&#10003;</span> Standard</div>
+<div class="wmi">&nbsp;&nbsp;&nbsp;Sniper</div>
+<div class="wsep"></div>
+<div class="wmi">Open remapper</div>
+<div class="wmi">Stop the remapper</div>
+</div></div>
+</div></section>
+<section data-pv-block="1"><h2>Profile file format</h2><p class="caption">A profile .txt file as stored in %APPDATA%\key-remapper-ultra\profiles (identical format on every platform).</p><pre class="out">profile = Gaming
 device = 1532:022B | Razer Tartarus V2
 a = key:left
 d = key:right
 btn_side = combo:leftctrl+w ; hold:1000:dpi:next
 [per-app]
-firefox.exe = Browsing
-default = keep</pre>
-<div class="muted">Profiles live in %APPDATA%\key-remapper-ultra\profiles.</div>
-</section>
-
-<footer>Made with Open Code (AI) for the world - Key Remapper Ultra for Windows 0.1.0 (CC0). Schematic preview; live screenshots follow after the first hardware runs.</footer>
-</div>
+steam = Media
+default = keep</pre></section>
+</main>
+<footer>Made with Open Code (AI) for the world &middot; CC0 1.0 &middot; Co-author: @FriendlyHacker</footer>
 </body>
 </html>
