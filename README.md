@@ -11,7 +11,7 @@ three ports; real hardware tests happen on the target machines.
 | Subproject | Status | Version |
 | --- | --- | --- |
 | Linux | Early Alpha | 0.1.0 |
-| Windows | Early Alpha | 0.1.0 |
+| Windows | Early Alpha | 0.1.1 |
 | macOS | Early Alpha | 0.1.0 |
 
 ---
@@ -36,17 +36,17 @@ Made with Open Code (AI) for the world
 
 
 
-**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open yource without any copyright for everyone on every system!
+**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open source without any copyright for everyone on every system!
 You do want to help with development? Feel free to help whenever and however you want to!
 
 
 
 This program is made for all those who want to get rid of annoying bloat software like razer synapse and for those who might need a software capable of devices of different manufacturers all at once.
 This Program also is for those who want to make even normal hardware feel like high end gaming hardware with all its features.
-It is also made for those missing keyboard shortcuts of linux under windows or macOS or shortcuts from windows on linux and so on.
+It is also made for those missing keyboard shortcuts of Linux under Windows or macOS or shortcuts from Windows on Linux and so on.
 
 
-For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other andvanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
+For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other advanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
 
 
 
@@ -270,17 +270,17 @@ Made with Open Code (AI) for the world
 
 
 
-**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open yource without any copyright for everyone on every system!
+**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open source without any copyright for everyone on every system!
 You do want to help with development? Feel free to help whenever and however you want to!
 
 
 
 This program is made for all those who want to get rid of annoying bloat software like razer synapse and for those who might need a software capable of devices of different manufacturers all at once.
 This Program also is for those who want to make even normal hardware feel like high end gaming hardware with all its features.
-It is also made for those missing keyboard shortcuts of linux under windows or macOS or shortcuts from windows on linux and so on.
+It is also made for those missing keyboard shortcuts of Linux under Windows or macOS or shortcuts from Windows on Linux and so on.
 
 
-For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other andvanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
+For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other advanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
 
 ## What it does
 
@@ -432,17 +432,17 @@ Made with Open Code (AI) for the world
 
 
 
-**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open yource without any copyright for everyone on every system!
+**The aim of this program:** Making the best key remapper ever seen since razer synapse but lightweight, without the need of online services, free and open source without any copyright for everyone on every system!
 You do want to help with development? Feel free to help whenever and however you want to!
 
 
 
 This program is made for all those who want to get rid of annoying bloat software like razer synapse and for those who might need a software capable of devices of different manufacturers all at once.
 This Program also is for those who want to make even normal hardware feel like high end gaming hardware with all its features.
-It is also made for those missing keyboard shortcuts of linux under windows or macOS or shortcuts from windows on linux and so on.
+It is also made for those missing keyboard shortcuts of Linux under Windows or macOS or shortcuts from Windows on Linux and so on.
 
 
-For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other andvanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
+For RGB hardware I highly recommend OpenRGB ( https://openrgb.org/ ) as an alternative to e.g. razer chroma. For things like a music visualizer or other advanced features you might want to check out OpenRGB SDK ( https://openrgb.org/sdk.html ).
 
 
 

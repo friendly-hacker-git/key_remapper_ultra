@@ -8,10 +8,10 @@ matching machine with the same commands - see the project README.
 
 | File | System |
 | ---- | ------ |
-| `Key Remapper Ultra Debian.deb` | Debian 12+ |
-| `Key Remapper Ultra Ubuntu.deb` | Ubuntu 24.04+ / Mint / Pop!_OS |
-| `Key Remapper Ultra Fedora.rpm` | Fedora 40+ |
-| `Key Remapper Ultra Arch.pkg.tar.zst` | Arch Linux / Manjaro |
+| `Key_Remapper_Ultra_Debian.deb` | Debian 12+ |
+| `Key_Remapper_Ultra_Ubuntu.deb` | Ubuntu 24.04+ / Mint / Pop!_OS |
+| `Key_Remapper_Ultra_Fedora.rpm` | Fedora 40+ |
+| `Key_Remapper_Ultra_Arch.pkg.tar.zst` | Arch Linux / Manjaro |
 
 Bazzite and SteamOS users: these immutable systems should use the
 Flatpak or the AppImage instead - see the project README, chapter
